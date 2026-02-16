@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Settings</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-body: #0f172a;
+            --bg-card: rgba(30, 41, 59, 0.6);
+            --border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #6366f1;
+            --accent-grad: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+        }
+        body.light-mode {
+            --bg-body: #f1f5f9;
+            --bg-card: rgba(255, 255, 255, 0.8);
+            --border: rgba(0, 0, 0, 0.1);
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; transition: 0.3s; }
+        body { background: var(--bg-body); color: var(--text-main); display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; }
+        
+        .container { 
+            width: 100%; max-width: 500px; 
+            background: var(--bg-card); backdrop-filter: blur(20px);
+            padding: 30px; border-radius: 24px; 
+            border: 1px solid var(--border); 
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5);
+        }
+
+        h1 { margin-bottom: 25px; font-weight: 800; font-size: 28px; background: var(--accent-grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        
+        label { display: block; margin-top: 25px; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+        
+        textarea { 
+            width: 100%; padding: 15px; background: rgba(0,0,0,0.2); 
+            border: 1px solid var(--border); color: var(--text-main); 
+            border-radius: 12px; outline:none; resize: none; font-size: 16px;
+        }
+        textarea:focus { border-color: var(--accent); }
+
+        .btn { width: 100%; padding: 14px; margin-top: 15px; border: none; border-radius: 12px; cursor: pointer; font-weight: 600; font-size: 15px; }
+        
+        .btn-primary { background: var(--accent-grad); color: white; box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4); }
+        .btn-primary:active { transform: scale(0.98); }
+        
+        .btn-secondary { background: rgba(255,255,255,0.05); color: var(--text-main); border: 1px solid var(--border); }
+        .btn-secondary:active { background: rgba(255,255,255,0.1); }
+        
+        .btn-danger { background: transparent; color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+        .btn-danger:active { background: rgba(239, 68, 68, 0.1); }
+
+        .acc-row { 
+            padding: 12px; background: rgba(255,255,255,0.03); 
+            border: 1px solid var(--border);
+            margin-bottom: 8px; border-radius: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items:center; 
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Settings</h1>
+
+        <label>Appearance</label>
+        <button onclick="toggleTheme()" class="btn btn-secondary" id="theme-btn">Switch Theme</button>
+
+        <label>Profile Bio</label>
+        <textarea id="my-bio" rows="4" placeholder="Update your public bio..."></textarea>
+        <button class="btn btn-primary" onclick="saveBio()">Save Changes</button>
+
+        <label style="margin-top:40px;">Switch Accounts</label>
+        <div id="acc-list"></div>
+        <button onclick="addNewAcc()" class="btn btn-secondary">+ Add Account</button>
+        <button onclick="logout()" class="btn btn-danger" style="margin-top:10px;">Log Out</button>
+
+        <button onclick="window.location.href='index.html'" style="background:transparent; border:none; color:var(--text-muted); margin-top:20px; cursor:pointer; width:100%; font-size: 14px;">← Back to Chat</button>
+    </div>
+
+    <script>
+        const API_URL = "https://script.google.com/macros/s/AKfycbxZ-w-LKWDv5Y-Q10NHF5zhx_ui2QkZKZ8PRQU51FyiVkLhNY4DTI04P6cmJIk5nv_r/exec";
+        
+        // Theme Logic
+        let currentTheme = localStorage.getItem('sutr_theme') || 'dark';
+        if(currentTheme === 'light') document.body.classList.add('light-mode');
+        updateThemeBtn();
+
+        function toggleTheme() {
+            document.body.classList.toggle('light-mode');
+            localStorage.setItem('sutr_theme', document.body.classList.contains('light-mode') ? 'light' : 'dark');
+            updateThemeBtn();
+        }
+        function updateThemeBtn() {
+            document.getElementById('theme-btn').innerText = document.body.classList.contains('light-mode') ? "Switch to Dark Mode" : "Switch to Light Mode";
+        }
+
+        // Account Logic
+        let ME = JSON.parse(localStorage.getItem('sutr_active_user'));
+        if(!ME) window.location.href = 'index.html';
+        document.getElementById('my-bio').value = ME.bio || "";
+
+        let accs = JSON.parse(localStorage.getItem('sutr_saved_accs')) || [];
+        let list = document.getElementById('acc-list');
+        
+        accs.forEach(a => {
+            let div = document.createElement('div');
+            div.className = "acc-row";
+            div.innerHTML = `<span style="font-weight:600;">${a.username}</span> ${a.sutr_no == ME.sutr_no ? '<small style="color:var(--accent)">Active</small>' : ''}`;
+            div.onclick = () => { if(a.sutr_no !== ME.sutr_no) alert("Log out first to switch."); };
+            list.appendChild(div);
+        });
+
+        async function api(data) {
+            try { return await (await fetch(API_URL, {method:"POST", body:JSON.stringify(data)})).json(); }
+            catch(e){ return {status:"error"}; }
+        }
+
+        async function saveBio() {
+            let b = document.getElementById('my-bio').value;
+            let btn = document.querySelector('.btn-primary');
+            btn.innerText = "Saving...";
+            await api({action:"update_bio", sutr: ME.sutr_no, bio:b});
+            ME.bio = b;
+            localStorage.setItem('sutr_active_user', JSON.stringify(ME));
+            btn.innerText = "Saved!";
+            setTimeout(() => btn.innerText = "Save Changes", 2000);
+        }
+
+        function addNewAcc() { localStorage.removeItem('sutr_active_user'); window.location.href = 'index.html'; }
+        function logout() { localStorage.removeItem('sutr_active_user'); window.location.href = 'index.html'; }
+    </script>
+</body>
+</html>

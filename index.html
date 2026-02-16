@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SUTR PRO</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- THEME VARIABLES --- */
+        :root {
+            --bg-body: #0f172a;
+            --bg-sidebar: rgba(30, 41, 59, 0.95);
+            --bg-chat: #1e293b;
+            --glass: rgba(255, 255, 255, 0.05);
+            --border: rgba(255, 255, 255, 0.1);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #6366f1;
+            --accent-hover: #4f46e5;
+            --msg-mine: #4f46e5;
+            --msg-theirs: #334155;
+            --shadow: 0 10px 30px -10px rgba(0,0,0,0.5);
+            --font-size-base: 15px;
+        }
+
+        body.light-mode {
+            --bg-body: #f1f5f9;
+            --bg-sidebar: #ffffff;
+            --bg-chat: #f8fafc;
+            --glass: rgba(0, 0, 0, 0.03);
+            --border: rgba(0, 0, 0, 0.1);
+            --text-main: #0f172a;
+            --text-muted: #64748b;
+            --accent: #6366f1;
+            --msg-mine: #6366f1;
+            --msg-theirs: #e2e8f0;
+        }
+
+        /* --- RESET & BASE --- */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg-body); color: var(--text-main); height: 100vh; overflow: hidden; display: flex; font-size: var(--font-size-base); }
+        
+        /* --- LOADER --- */
+        #loader { position: fixed; inset: 0; background: var(--bg-body); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .spinner { width: 50px; height: 50px; border: 4px solid var(--border); border-top: 4px solid var(--accent); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* --- LAYOUT CONTAINER --- */
+        #app-screen { width: 100%; height: 100%; display: flex; overflow: hidden; position: relative; }
+
+        /* --- SIDEBAR --- */
+        .sidebar { 
+            width: 320px; 
+            background: var(--bg-sidebar); 
+            border-right: 1px solid var(--border); 
+            display: flex; 
+            flex-direction: column; 
+            z-index: 20;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .sidebar-header { 
+            padding: 18px 20px; 
+            font-weight: 800; 
+            font-size: 1.2rem; 
+            border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .sidebar-scroll { flex: 1; overflow-y: auto; padding: 10px; -webkit-overflow-scrolling: touch; }
+        .section-title { font-size: 11px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; padding: 15px 10px 5px; }
+        
+        .nav-item { 
+            padding: 14px; margin: 4px 0; border-radius: 12px; cursor: pointer; color: var(--text-muted); 
+            display: flex; align-items: center; gap: 12px; font-weight: 500;
+        }
+        .nav-item:active { background: var(--glass); }
+        .nav-item.active { background: var(--accent); color: white; box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4); }
+
+        /* --- CHAT AREA --- */
+        .chat-main { 
+            flex: 1; 
+            display: flex; 
+            flex-direction: column; 
+            background: var(--bg-chat); 
+            position: relative; 
+            z-index: 10;
+        }
+
+        /* --- MOBILE TOGGLE --- */
+        .back-btn { display: none; margin-right: 10px; font-size: 24px; cursor: pointer; padding: 5px; }
+
+        /* --- MEDIA QUERIES (TABLET & MOBILE) --- */
+        @media (max-width: 768px) {
+            .sidebar {
+                width: 100%;
+                position: absolute;
+                height: 100%;
+                transform: translateX(0);
+            }
+            .sidebar.hidden-mobile {
+                transform: translateX(-100%);
+            }
+            
+            .chat-main {
+                width: 100%;
+                position: absolute;
+                height: 100%;
+                transform: translateX(100%);
+                transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            }
+            .chat-main.active-mobile {
+                transform: translateX(0);
+            }
+            
+            .back-btn { display: block; }
+            #empty-state { display: none !important; } /* Don't show "Select Chat" on mobile, show list */
+        }
+
+        /* --- REST OF CHAT UI --- */
+        .chat-topbar { 
+            height: 60px; border-bottom: 1px solid var(--border); display: flex; 
+            align-items: center; padding: 0 15px; 
+            background: var(--bg-chat); /* Solid bg for overlap */
+        }
+        .chat-info { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .chat-info h3 { font-size: 16px; font-weight: 700; margin-bottom: 2px; }
+
+        .messages-box { 
+            flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+            scroll-behavior: smooth; -webkit-overflow-scrolling: touch;
+        }
+
+        .msg-row { display: flex; flex-direction: column; margin-bottom: 10px; max-width: 85%; }
+        .msg-row.mine { align-self: flex-end; align-items: flex-end; }
+        .msg-row.theirs { align-self: flex-start; align-items: flex-start; }
+        
+        .msg-bubble { 
+            padding: 10px 14px; 
+            border-radius: 18px; 
+            font-size: 15px; 
+            line-height: 1.4; 
+            word-wrap: break-word;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+        .msg-row.mine .msg-bubble { background: var(--msg-mine); color: white; border-bottom-right-radius: 4px; }
+        .msg-row.theirs .msg-bubble { background: var(--msg-theirs); color: var(--text-main); border-bottom-left-radius: 4px; }
+        
+        .msg-info { font-size: 10px; color: var(--text-muted); margin-top: 3px; opacity: 0.8; padding: 0 4px; }
+        .msg-media { max-width: 100%; border-radius: 12px; margin-top: 5px; }
+
+        /* --- INPUT --- */
+        .input-area { 
+            padding: 10px 15px; background: var(--bg-body); border-top: 1px solid var(--border); display: flex; gap: 10px; align-items: center;
+            padding-bottom: max(10px, env(safe-area-inset-bottom)); /* iOS Safe Area */
+        }
+        .file-label { cursor: pointer; color: var(--text-muted); font-size: 24px; padding: 5px; }
+        
+        .input-wrapper { flex: 1; }
+        .input-wrapper input { 
+            width: 100%; padding: 12px 18px; border-radius: 24px; border: 1px solid var(--border); 
+            background: var(--bg-chat); color: var(--text-main); outline: none; font-size: 16px; /* Prevents iOS Zoom */
+        }
+        
+        .send-btn { 
+            background: var(--accent); color: white; border: none; width: 42px; height: 42px; 
+            border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; 
+            font-size: 18px;
+        }
+
+        /* --- MODALS --- */
+        .modal-overlay { 
+            position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px);
+            z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px;
+        }
+        .card { 
+            background: var(--bg-chat); padding: 30px; border-radius: 20px; width: 100%; max-width: 400px; 
+            border: 1px solid var(--border); box-shadow: var(--shadow); text-align: center;
+        }
+        .card input, .card textarea { 
+            width: 100%; padding: 14px; margin: 8px 0; background: var(--bg-body); border: 1px solid var(--border); 
+            color: var(--text-main); border-radius: 10px; outline: none; font-size: 16px;
+        }
+        .card button { 
+            width: 100%; padding: 14px; background: var(--accent); color: white; border: none; 
+            border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 15px; font-size: 16px;
+        }
+        .hidden { display: none !important; }
+        .link { color: var(--accent); cursor: pointer; font-size: 14px; display: block; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="loader">
+        <div class="spinner"></div>
+    </div>
+
+    <div id="auth-screen" class="modal-overlay hidden">
+        <div class="card">
+            <h1 style="margin-bottom:20px;">SUTR Login</h1>
+            <input id="l-user" placeholder="Username" autocomplete="username">
+            <input id="l-pass" type="password" placeholder="Password" autocomplete="current-password">
+            <button onclick="login()">Enter SUTR</button>
+            <span class="link" onclick="toggleAuth('reg')">Create Account</span>
+            <p id="l-status" style="color:#ef4444; margin-top:10px; font-size:13px;"></p>
+        </div>
+    </div>
+    
+ <div id="reg-screen" class="modal-overlay hidden">
+    <div class="card">
+        <h1 style="margin-bottom:20px;">Register</h1>
+        <input id="r-user" placeholder="Username">
+        <input id="r-pass" type="password" placeholder="Password">
+        <input id="r-dob" type="date" style="color:var(--text-muted)">
+        <input id="r-phone" type="tel" maxlength="10" placeholder="10-Digit Phone Number">
+        <input id="r-email" type="email" placeholder="Email Address">
+        <textarea id="r-bio" placeholder="Bio (Optional)" rows="2"></textarea>
+        <button onclick="register()">Sign Up</button>
+        <span class="link" onclick="toggleAuth('login')">Back to Login</span>
+    </div>
+</div>
+
+    <div id="app-screen" class="hidden">
+        <div id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+    <span id="my-name-display">Me</span>
+    <div style="display: flex; gap: 15px; align-items: center;">
+        <a href="ai.html" style="text-decoration:none; font-size:20px; cursor:pointer;" title="SUTR AI">✨</a>
+        <a href="set.html" style="text-decoration:none; color:var(--text-muted); font-size:20px;">⚙️</a>
+    </div>
+</div>
+            
+            <div class="sidebar-scroll">
+                <div class="section-title">Groups</div>
+                <div id="group-list"></div>
+                
+                <div class="section-title" style="margin-top:20px;">Direct Messages</div>
+                <div id="dm-list"></div>
+            </div>
+            
+            <div style="padding:15px; border-top:1px solid var(--border);">
+                <button onclick="openNewChat()" style="width:100%; padding:14px; background:var(--bg-body); color:var(--text-main); border:1px solid var(--border); border-radius:12px; cursor:pointer; font-weight:600;">+ Find / Create</button>
+            </div>
+        </div>
+
+        <div id="chat-main" class="chat-main">
+            <div id="empty-state" style="display:flex; flex-direction:column; justify-content:center; align-items:center; height:100%; color:var(--text-muted);">
+                <div style="font-size: 60px; margin-bottom:20px; opacity:0.5;">💬</div>
+                <h3>Select a chat</h3>
+            </div>
+
+            <div id="chat-content-wrapper" style="display:none; flex-direction:column; height:100%;">
+                <div class="chat-topbar">
+                    <div class="back-btn" onclick="closeChatMobile()">‹</div>
+                    <div class="chat-info" onclick="viewProfile()">
+                        <h3 id="chat-title">Chat Name</h3>
+                        <small style="color:var(--accent); font-size:12px;" id="chat-subtitle">Tap for info</small>
+                    </div>
+                </div>
+                
+                <div id="msg-box" class="messages-box"></div>
+                
+                <div class="input-area">
+                    <label class="file-label" for="f-up">📎</label>
+                    <input type="file" id="f-up" hidden onchange="handleFile()">
+                    
+                    <div class="input-wrapper">
+                        <input id="msg-in" placeholder="Message..." autocomplete="off" onkeypress="if(event.key==='Enter') send()">
+                    </div>
+                    <button class="send-btn" onclick="send()">➤</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="new-chat-modal" class="modal-overlay hidden">
+        <div class="card">
+            <h3>Start a Conversation</h3>
+            <input id="search-id" placeholder="Enter SUTR ID">
+            <button onclick="findUser()">Start Chat</button>
+            <hr style="border-color:var(--border); margin:20px 0; opacity:0.3;">
+            <input id="g-name" placeholder="Group Name">
+            <input id="g-pass" placeholder="Group Password (Optional)">
+            <div style="display:flex; gap:10px; margin-top:10px;">
+                <button onclick="createGroup()" style="background:var(--bg-body); border:1px solid var(--accent); color:var(--text-main);">Create</button>
+                <button onclick="joinGroup()" style="background:var(--bg-body); border:1px solid var(--text-muted);">Join ID</button>
+            </div>
+            <span class="link" onclick="document.getElementById('new-chat-modal').classList.add('hidden')">Close</span>
+        </div>
+    </div>
+
+    <div id="profile-modal" class="modal-overlay hidden">
+        <div class="card">
+            <h2 id="prof-name">User</h2>
+            <p id="prof-sutr" style="color:var(--accent); margin-bottom:20px; font-weight:bold;">ID</p>
+            <div id="prof-bio" style="background:var(--bg-body); padding:15px; border-radius:10px; text-align:left; min-height:80px; color:var(--text-muted); font-size:14px; white-space:pre-wrap; border:1px solid var(--border);">Loading...</div>
+            <span class="link" onclick="document.getElementById('profile-modal').classList.add('hidden')">Close</span>
+        </div>
+    </div>
+
+    <script>
+        /* --- CONFIGURATION --- */
+        const API_URL = "https://script.google.com/macros/s/AKfycbxZ-w-LKWDv5Y-Q10NHF5zhx_ui2QkZKZ8PRQU51FyiVkLhNY4DTI04P6cmJIk5nv_r/exec"; 
+        
+        let ME = null;
+        let ACTIVE_CHAT_ID = "";
+        let CHATS = {};
+        let ALL_MSGS = [];
+        let NICKNAMES = JSON.parse(localStorage.getItem('sutr_nicknames')) || {};
+        let LAST_RENDER_COUNT = 0;
+
+        /* --- INITIALIZATION --- */
+        window.onload = function() {
+            let theme = localStorage.getItem('sutr_theme') || 'dark';
+            if(theme === 'light') document.body.classList.add('light-mode');
+            
+            let storedUser = localStorage.getItem('sutr_active_user');
+            if(storedUser) { 
+                try { ME = JSON.parse(storedUser); enterApp(); } 
+                catch(e) { showAuth(); } 
+            } else { showAuth(); }
+        };
+
+        function showAuth() { 
+            document.getElementById('loader').classList.add('hidden'); 
+            document.getElementById('auth-screen').classList.remove('hidden'); 
+        }
+
+        async function api(data) { 
+            try { return await (await fetch(API_URL, {method:"POST", body:JSON.stringify(data)})).json(); } 
+            catch(e){ console.error(e); return {status:"error"}; } 
+        }
+
+        /* --- MOBILE NAVIGATION --- */
+        function openChatMobile() {
+            if(window.innerWidth <= 768) {
+                document.getElementById('sidebar').classList.add('hidden-mobile');
+                document.getElementById('chat-main').classList.add('active-mobile');
+            }
+        }
+
+        function closeChatMobile() {
+            if(window.innerWidth <= 768) {
+                document.getElementById('sidebar').classList.remove('hidden-mobile');
+                document.getElementById('chat-main').classList.remove('active-mobile');
+                ACTIVE_CHAT_ID = ""; // Optional: Deselect chat
+            }
+        }
+
+        /* --- AUTHENTICATION --- */
+        async function login() {
+            let u = document.getElementById('l-user').value;
+            let p = document.getElementById('l-pass').value;
+            document.getElementById('l-status').innerText = "Connecting secure channel...";
+            
+            let res = await api({action:"login", username:u, password:p});
+            if(res.status == "success") {
+                res.sutr_no = String(res.sutr_no); 
+                ME = res;
+                localStorage.setItem('sutr_active_user', JSON.stringify(ME));
+                enterApp();
+            } else {
+                document.getElementById('l-status').innerText = "Invalid Credentials";
+            }
+        }
+
+async function register() {
+    let u = document.getElementById('r-user').value.trim();
+    let p = document.getElementById('r-pass').value.trim();
+    let d = document.getElementById('r-dob').value;
+    let ph = document.getElementById('r-phone').value.trim();
+    let e = document.getElementById('r-email').value.trim();
+    let b = document.getElementById('r-bio').value.trim();
+
+    // 1. Check if all fields are filled
+    if(!u || !p || !d || !ph || !e) {
+        alert("Wait! Username, Password, DOB, Phone, and Email are ALL required.");
+        return;
+    }
+
+    // 2. MOBILE NUMBER VALIDATION (The new part)
+    // This looks for exactly 10 digits starting with 6, 7, 8, or 9
+    let phonePattern = /^[6-9]\d{9}$/;
+    
+    if(!phonePattern.test(ph)) {
+        alert("Invalid Phone Number! It must be 10 digits");
+        return;
+    }
+
+    // 3. Simple Email Validation
+    if(!e.includes("@") || !e.includes(".")) {
+        alert("Please enter a valid email address.");
+        return;
+    }
+
+    // 4. API Call to Google Script
+    let res = await api({
+        action: "register", 
+        username: u, 
+        password: p, 
+        dob: d, 
+        phone: ph, 
+        email: e, 
+        bio: b
+    });
+
+    if(res.status == "created") { 
+        alert("Welcome to SUTR! Your 9-digit S-Ank is: " + res.sutr_no); 
+        toggleAuth('login'); 
+    } else {
+        alert("Error: " + (res.message || "Could not create account"));
+    }
+}
+
+        /* --- CORE LOGIC --- */
+        function enterApp() {
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('loader').classList.remove('hidden');
+            document.getElementById('my-name-display').innerText = ME.username;
+            
+            // Setup default chats
+            CHATS = {}; 
+            document.getElementById('group-list').innerHTML = ""; 
+            document.getElementById('dm-list').innerHTML = "";
+            addItem("GLOBAL", "🌍 World Chat", true); 
+            
+            if(ME.joined_chats) ME.joined_chats.forEach(c => addItem(String(c.id), c.name, true));
+            
+            startSync();
+            setTimeout(() => { 
+                document.getElementById('loader').classList.add('hidden'); 
+                document.getElementById('app-screen').classList.remove('hidden'); 
+            }, 800);
+        }
+
+        function startSync() { sync(); setInterval(sync, 2500); }
+
+        async function sync() {
+            if(!ME) return;
+            let msgs = await api({action:"sync"});
+            if(!msgs || !Array.isArray(msgs)) return;
+
+            ALL_MSGS = msgs;
+            
+            // Auto-discover DMs from messages
+            msgs.forEach(m => {
+                let s = String(m.sender); let r = String(m.receiver); let myID = ME.sutr_no;
+                if(r === myID && s !== "GLOBAL" && !s.startsWith("GRP")) {
+                    if(!CHATS[s]) addItem(s, "User " + s, false);
+                }
+            });
+
+            if(ACTIVE_CHAT_ID) renderChat();
+        }
+
+        /* --- RENDERING --- */
+        function renderChat() {
+            let box = document.getElementById('msg-box'); 
+            
+            let relevant = ALL_MSGS.filter(m => {
+                let s = String(m.sender); let r = String(m.receiver); let cid = String(ACTIVE_CHAT_ID);
+                if(cid === "GLOBAL") return r === "GLOBAL";
+                if(cid.startsWith("GRP")) return r === cid;
+                return (s === ME.sutr_no && r === cid) || (s === cid && r === ME.sutr_no);
+            });
+
+            let isPending = document.querySelector('.sending');
+            if(relevant.length === LAST_RENDER_COUNT && !isPending) return;
+            
+            LAST_RENDER_COUNT = relevant.length;
+            box.innerHTML = ""; 
+
+            relevant.forEach(m => {
+                let isMe = String(m.sender) === ME.sutr_no;
+                let displayName = isMe ? "Me" : getDisplayName(m.sender);
+                let extraClass = m.pending ? "sending" : "";
+                
+                let content = m.text;
+                if(m.type === "image") content = `<img src="${m.text}" class="msg-media" onclick="window.open('${m.text}')">`;
+                if(m.type === "video") content = `<video src="${m.text}" controls class="msg-media"></video>`;
+
+                let time = m.time ? new Date(m.time).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '';
+
+                let div = document.createElement('div');
+                div.className = "msg-row " + (isMe ? "mine" : "theirs");
+                div.innerHTML = `
+                    <div class="msg-bubble ${extraClass}">
+                        ${content}
+                    </div>
+                    <div class="msg-info">${displayName} • ${time}</div>
+                `;
+                box.appendChild(div);
+            });
+
+            box.scrollTop = box.scrollHeight;
+        }
+
+        /* --- MESSAGING --- */
+        async function send(fileObj = null) {
+            let txt = document.getElementById('msg-in').value;
+            if(!ACTIVE_CHAT_ID || (!txt && !fileObj)) return;
+            
+            document.getElementById('msg-in').value = "";
+            let tempTime = new Date().toISOString();
+
+            if(fileObj) {
+                let reader = new FileReader();
+                reader.readAsDataURL(fileObj);
+                reader.onload = async () => {
+                    let b64 = reader.result.split(',')[1];
+                    let previewUrl = URL.createObjectURL(fileObj);
+                    let type = fileObj.type.startsWith("image") ? "image" : "video";
+
+                    ALL_MSGS.push({
+                        sender: ME.sutr_no, receiver: ACTIVE_CHAT_ID, 
+                        text: previewUrl, type: type, pending: true, time: tempTime 
+                    });
+                    renderChat();
+                    
+                    let res = await api({action:"upload_file", fileData:b64, fileName:fileObj.name, mimeType:fileObj.type});
+                    if(res.status == "success") {
+                        await api({action:"send", sender:ME.sutr_no, receiver:ACTIVE_CHAT_ID, text:res.url, type:type});
+                        sync();
+                    } else alert("Upload Failed");
+                };
+                return;
+            }
+
+            ALL_MSGS.push({
+                sender: ME.sutr_no, receiver: ACTIVE_CHAT_ID, 
+                text: txt, type: "text", pending: true, time: tempTime 
+            });
+            renderChat();
+            await api({action:"send", sender:ME.sutr_no, receiver:ACTIVE_CHAT_ID, text:txt, type:"text"});
+            sync(); 
+        }
+        
+        function handleFile() { send(document.getElementById('f-up').files[0]); }
+
+        /* --- NAVIGATION --- */
+        function addItem(id, defaultName, isGroup) {
+            if(CHATS[id]) return;
+            let displayName = NICKNAMES[id] ? NICKNAMES[id] : defaultName;
+            CHATS[id] = displayName;
+            
+            let div = document.createElement('div');
+            div.className = "nav-item";
+            div.id = 'item-' + id;
+            div.innerHTML = (isGroup ? "<span>#</span> " : "<span>@</span> ") + displayName;
+            
+            div.onclick = () => {
+                ACTIVE_CHAT_ID = id;
+                document.getElementById('chat-title').innerText = displayName;
+                document.getElementById('chat-subtitle').innerText = isGroup ? "Group Chat" : "Direct Message";
+                
+                document.getElementById('empty-state').style.display = 'none';
+                document.getElementById('chat-content-wrapper').style.display = 'flex';
+                
+                document.querySelectorAll('.nav-item').forEach(e => e.classList.remove('active'));
+                div.classList.add('active');
+                
+                LAST_RENDER_COUNT = 0; 
+                renderChat();
+                openChatMobile(); // Trigger mobile slide transition
+            };
+            
+            if(isGroup) document.getElementById('group-list').appendChild(div);
+            else document.getElementById('dm-list').appendChild(div);
+        }
+
+        function getDisplayName(id) { return NICKNAMES[id] || CHATS[id] || id; }
+
+        /* --- UTILS --- */
+        async function findUser() {
+            let t = document.getElementById('search-id').value;
+            let res = await api({action:"find_user", search_term:t});
+            if(res.status=="found") { 
+                addItem(String(res.sutr), res.name, false); 
+                document.getElementById('new-chat-modal').classList.add('hidden'); 
+            } else alert("User Not Found");
+        }
+
+        async function createGroup() {
+            let n = document.getElementById('g-name').value;
+            let p = document.getElementById('g-pass').value;
+            let res = await api({action:"create_group", name:n, password:p, creator:ME.sutr_no});
+            if(res.status=="created") { 
+                addItem(String(res.group_id), n, true); 
+                document.getElementById('new-chat-modal').classList.add('hidden'); 
+            }
+        }
+
+        async function joinGroup() {
+            let i = document.getElementById('g-name').value; 
+            let p = document.getElementById('g-pass').value;
+            let res = await api({action:"join_group", group_id:i, password:p, user_sutr:ME.sutr_no});
+            if(res.status=="joined") { 
+                addItem(String(i), res.name, true); 
+                document.getElementById('new-chat-modal').classList.add('hidden'); 
+            } else alert("Failed to join");
+        }
+
+        async function viewProfile() {
+            if(!ACTIVE_CHAT_ID || ACTIVE_CHAT_ID === "GLOBAL") return;
+            document.getElementById('profile-modal').classList.remove('hidden');
+            document.getElementById('prof-name').innerText = getDisplayName(ACTIVE_CHAT_ID);
+            document.getElementById('prof-sutr').innerText = ACTIVE_CHAT_ID.startsWith("GRP") ? "Group ID" : "SUTR ID: " + ACTIVE_CHAT_ID;
+            
+            if(ACTIVE_CHAT_ID.startsWith("GRP")) { 
+                document.getElementById('prof-bio').innerText = "Public Group"; 
+                return; 
+            }
+            let res = await api({action:"get_profile", target_sutr: ACTIVE_CHAT_ID});
+            document.getElementById('prof-bio').innerText = res.status == "found" ? (res.bio || "No Bio") : "Error";
+        }
+
+        function toggleAuth(t) { 
+            document.getElementById('auth-screen').classList.add('hidden'); 
+            document.getElementById('reg-screen').classList.add('hidden'); 
+            document.getElementById(t==='login'?'auth-screen':'reg-screen').classList.remove('hidden'); 
+        }
+        function openNewChat() { document.getElementById('new-chat-modal').classList.remove('hidden'); }
+    </script>
+</body>
+</html>
