@@ -204,19 +204,18 @@
         </div>
     </div>
     
- <div id="reg-screen" class="modal-overlay hidden">
-    <div class="card">
-        <h1 style="margin-bottom:20px;">Register</h1>
-        <input id="r-user" placeholder="Username">
-        <input id="r-pass" type="password" placeholder="Password">
-        <input id="r-dob" type="date" style="color:var(--text-muted)">
-        <input id="r-phone" type="tel" maxlength="10" placeholder="10-Digit Phone Number">
-        <input id="r-email" type="email" placeholder="Email Address">
-        <textarea id="r-bio" placeholder="Bio (Optional)" rows="2"></textarea>
-        <button onclick="register()">Sign Up</button>
-        <span class="link" onclick="toggleAuth('login')">Back to Login</span>
+    <div id="reg-screen" class="modal-overlay hidden">
+        <div class="card">
+            <h1 style="margin-bottom:20px;">Register</h1>
+            <input id="r-user" placeholder="Username">
+            <input id="r-pass" type="password" placeholder="Password">
+            <input id="r-dob" type="date" style="color:var(--text-muted)">
+            <input id="r-email" type="email" placeholder="Email (Optional)">
+            <textarea id="r-bio" placeholder="Bio (Optional)" rows="2"></textarea>
+            <button onclick="register()">Sign Up</button>
+            <span class="link" onclick="toggleAuth('login')">Back to Login</span>
+        </div>
     </div>
-</div>
 
     <div id="app-screen" class="hidden">
         <div id="sidebar" class="sidebar">
@@ -362,53 +361,20 @@
             }
         }
 
-async function register() {
-    let u = document.getElementById('r-user').value.trim();
-    let p = document.getElementById('r-pass').value.trim();
-    let d = document.getElementById('r-dob').value;
-    let ph = document.getElementById('r-phone').value.trim();
-    let e = document.getElementById('r-email').value.trim();
-    let b = document.getElementById('r-bio').value.trim();
-
-    // 1. Check if all fields are filled
-    if(!u || !p || !d || !ph || !e) {
-        alert("Wait! Username, Password, DOB, Phone, and Email are ALL required.");
-        return;
-    }
-
-    // 2. MOBILE NUMBER VALIDATION (The new part)
-    // This looks for exactly 10 digits starting with 6, 7, 8, or 9
-    let phonePattern = /^[6-9]\d{9}$/;
-    
-    if(!phonePattern.test(ph)) {
-        alert("Invalid Phone Number! It must be 10 digits");
-        return;
-    }
-
-    // 3. Simple Email Validation
-    if(!e.includes("@") || !e.includes(".")) {
-        alert("Please enter a valid email address.");
-        return;
-    }
-
-    // 4. API Call to Google Script
-    let res = await api({
-        action: "register", 
-        username: u, 
-        password: p, 
-        dob: d, 
-        phone: ph, 
-        email: e, 
-        bio: b
-    });
-
-    if(res.status == "created") { 
-        alert("Welcome to SUTR! Your 9-digit S-Ank is: " + res.sutr_no); 
-        toggleAuth('login'); 
-    } else {
-        alert("Error: " + (res.message || "Could not create account"));
-    }
-}
+        async function register() {
+            let u = document.getElementById('r-user').value;
+            let p = document.getElementById('r-pass').value;
+            let b = document.getElementById('r-bio').value;
+            let d = document.getElementById('r-dob').value;
+            let e = document.getElementById('r-email').value;
+            if(!d) return alert("Date of Birth is required.");
+            
+            let res = await api({action:"register", username:u, password:p, dob:d, email:e, bio:b});
+            if(res.status=="created") { 
+                alert("Account Created! Your SUTR ID: "+res.sutr_no); 
+                toggleAuth('login'); 
+            }
+        }
 
         /* --- CORE LOGIC --- */
         function enterApp() {
